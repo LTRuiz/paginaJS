@@ -98,6 +98,8 @@ td,th{padding:7px 8px;border-bottom:1px solid var(--ln);text-align:left;white-sp
 .fg label{font-size:12px;color:var(--mu)}
 @media(prefers-reduced-motion:no-preference){.card{transition:border-color .15s}}
 
+.off{position:absolute;right:8px;top:8px;background:#ff3b30;color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:99px;z-index:1}
+.old{color:var(--mu);font-weight:400;font-size:.78em;margin-left:6px;text-decoration:line-through;white-space:nowrap}
 /* ===== Carrusel y marcas ===== */
 #catalogo{scroll-margin-top:160px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -153,6 +155,7 @@ main{padding:14px 12px 48px}
 .tag{font-size:10px}
 .pr{font-size:15px}
 .dem{font-size:9px;padding:2px 7px;left:6px;top:6px}
+.off{font-size:9px;padding:2px 7px;right:6px;top:6px}
 .modal{padding:14px;gap:14px}
 .modal h2{font-size:34px!important}
 #pdp .ib{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:10px;z-index:5;background:var(--s1)}
@@ -290,15 +293,15 @@ function setF(k,v){ship[k]=v.trim();sv("js_ship",ship);const b=$("#wab");if(b){b
 
 /* Catálogo */
 function renderCats(){
- $("#cats").innerHTML=[["all","Todas"],...Object.entries(CATS)].map(([k,l])=>`<button class="chip ${F.cat==k?"on":""}" onclick="F.cat='${k}';renderAll()">${l}</button>`).join("");
+ $("#cats").innerHTML=[["all","Todas"],...(P.some(p=>p.old)?[["ofertas","Ofertas"]]:[]),...Object.entries(CATS)].map(([k,l])=>`<button class="chip ${F.cat==k?"on":""}" onclick="F.cat='${k}';renderAll()">${l}</button>`).join("");
  $("#szf").innerHTML=["",...SZ].map(s=>`<button class="chip ${F.size==s?"on":""}" onclick="F.size='${s}';renderAll()">${s||"Todos"}</button>`).join(" ");
 }
 function renderGrid(){
  const q=F.q.toLowerCase();
- const l=P.filter(p=>p.active!==false&&(F.cat=="all"||p.cat==F.cat)&&(!F.size||(p.stock[F.size]||0)>0)&&(!q||(p.name+" "+p.club+" "+p.country).toLowerCase().includes(q)));
- $("#grid").innerHTML=l.length?l.slice(0,F.n).map(p=>`<button class="card" onclick="openP(${p.id})"><div class="art">${p.demora?`<span class="dem">Demora ${esc(p.demora)}</span>`:""}${art(p)}</div><div class="i"><span class="tag">${CATS[p.cat]}</span><h3>${esc(p.name)}</h3><span class="pr">${fmt(p.price)}</span></div></button>`).join("")+(l.length>F.n?`<button class="btn ghost" style="grid-column:1/-1" onclick="F.n+=24;renderGrid()">Ver más camisetas (${l.length-F.n} restantes)</button>`:""):`<div class="empty">${P.length?"No hay productos con esos filtros. Probá quitar el talle o subir el precio.":status}</div>`;
+ const l=P.filter(p=>p.active!==false&&(F.cat=="all"||(F.cat=="ofertas"?!!p.old:p.cat==F.cat))&&(!F.size||(p.stock[F.size]||0)>0)&&(!q||(p.name+" "+p.club+" "+p.country).toLowerCase().includes(q)));
+ $("#grid").innerHTML=l.length?l.slice(0,F.n).map(p=>`<button class="card" onclick="openP(${p.id})"><div class="art">${p.demora?`<span class="dem">Demora ${esc(p.demora)}</span>`:""}${p.old?`<span class="off">-${p.off}%</span>`:""}${art(p)}</div><div class="i"><span class="tag">${CATS[p.cat]}</span><h3>${esc(p.name)}</h3><span class="pr">${fmt(p.price)}${p.old?`<s class="old">${fmt(p.old)}</s>`:""}</span></div></button>`).join("")+(l.length>F.n?`<button class="btn ghost" style="grid-column:1/-1" onclick="F.n+=24;renderGrid()">Ver más camisetas (${l.length-F.n} restantes)</button>`:""):`<div class="empty">${P.length?"No hay productos con esos filtros. Probá quitar el talle o subir el precio.":status}</div>`;
 }
-function renderAll(){F.n=24;renderCats();renderGrid()}
+function renderAll(){F.n=24;if(F.cat=="ofertas"&&!P.some(p=>p.old))F.cat="all";renderCats();renderGrid()}
 
 /* Detalle de producto */
 function openP(id){cur={p:find(id),v:0,size:"",cp:ship.cp,res:""};drawP();$("#pdpOv").classList.add("on");try{history.replaceState(null,"","#p"+id)}catch(e){}}
@@ -310,7 +313,7 @@ function drawP(){
  const {p,v,size}=cur;
  $("#pdp").innerHTML=`<div><div class="art" style="border-radius:10px">${art(p,v)}</div><div class="th">${Array.from({length:p.images&&p.images.length?p.images.length:3},(_,i)=>i).map(i=>`<button class="${v==i?"on":""}" onclick="cur.v=${i};drawP()" aria-label="Vista ${i+1}">${art(p,i)}</button>`).join("")}</div></div>
  <div><div class="row" style="justify-content:space-between"><span class="tag">${CATS[p.cat]}</span><button class="ib" onclick="closeAll()" aria-label="Cerrar">✕</button></div>
- <h2 style="font-size:44px;line-height:1">${esc(p.name)}</h2><div class="pr" style="font-size:24px">${fmt(p.price)}</div>
+ <h2 style="font-size:44px;line-height:1">${esc(p.name)}</h2><div class="pr" style="font-size:24px">${fmt(p.price)}${p.old?` <s class="old" style="font-size:.6em">${fmt(p.old)}</s> <span class="off" style="position:static;display:inline-block;font-size:12px;vertical-align:middle">-${p.off}%</span>`:""}</div>
  ${p.demora?`<div class="box" style="border-color:var(--ac)"><b>Demora ${esc(p.demora)} después de la compra</b><br><small style="color:var(--mu)">Es un producto a pedido: el plazo se cuenta desde que confirmás la compra.</small></div>`:""}
  <p style="color:var(--mu)">${esc(p.club)} · ${esc(p.country)} · ${p.year}</p>
  <b>Talle</b><div class="sizes">${SZ.map(s=>{const n=p.stock[s]||0;return `<button class="sz ${size==s?"on":""}" ${n?"":"disabled"} onclick="cur.size='${s}';drawP()">${s}<small>${n?(n<=3?"Quedan "+n:"Disponible"):"Sin stock"}</small></button>`}).join("")}</div>
@@ -340,7 +343,7 @@ function wa(){
  const m=shipM();if(!shipOk())return;
  const sub=cart.reduce((a,i)=>a+price(i)*i.q,0);
  let t="*Nuevo pedido - Juego Sagrado Camisetas*\n\n";
- cart.forEach((i,n)=>{const p=find(i.id);t+=`${n+1}. ${p.name}\n   Categoría: ${CATS[p.cat]} | Talle: ${i.size} | Cant: ${i.q} | ${fmt(price(i)*i.q)}\n${p.demora?"   Demora: "+p.demora+" después de la compra\n":""}`});
+ cart.forEach((i,n)=>{const p=find(i.id);t+=`${n+1}. ${p.name}\n   Categoría: ${CATS[p.cat]} | Talle: ${i.size} | Cant: ${i.q} | ${fmt(price(i)*i.q)}\n${p.old?"   Oferta -"+p.off+"% (antes "+fmt(p.old)+")\n":""}${p.demora?"   Demora: "+p.demora+" después de la compra\n":""}`});
  t+=`\n*Envío:* ${m.l}`;
  if(m.k=="correo")t+=`\n*Código postal:* ${ship.cp}`;
  if(m.k=="cordoba")t+=`\n*Barrio/dirección:* ${ship.barrio}`;
@@ -387,6 +390,10 @@ addEventListener("hashchange",route);
 function csv(t){const rows=[];let r=[],c="",q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}else if(ch=='"')q=true;else if(ch==","){r.push(c);c=""}else if(ch=="\n"||ch=="\r"){if(ch=="\r"&&t[i+1]=="\n")i++;r.push(c);rows.push(r);r=[];c=""}else c+=ch}if(c||r.length){r.push(c);rows.push(r)}return rows}
 const imgUrl=u=>{const m=u.match(/drive\.google\.com\/file\/d\/([\w-]+)/)||u.match(/drive\.google\.com\/open\?id=([\w-]+)/);return m?`https://drive.google.com/thumbnail?id=${m[1]}&sz=w1000`:u};
 const catKey=v=>{const n=v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();return CATS[n]?n:n.includes("europe")?"europeas":n.includes("argent")?"argentino":n.includes("mundial")?"mundial":n.includes("retro")?"retro":n.includes("short")?"shorts":n};
+const sale=g=>{const n=c=>+(g(c)||"").replace(/[^\d]/g,"")||0,pr=n("price"),ant=n("precio_antes"),ds=parseFloat((g("descuento")||"").replace(",","."))||0;
+ if(ant>pr&&pr>0)return{price:pr,old:ant,off:Math.round(100-pr*100/ant)};
+ if(ds>0&&ds<100&&pr>0)return{price:Math.round(pr*(100-ds)/100),old:pr,off:Math.round(ds)};
+ return{price:pr,old:0,off:0}};
 const dem=v=>/^(si|sí|true|x|1)$/i.test(v)?"7 a 10 días":v;
 async function loadDB(){
  if(SHEET_URL.includes("PEGA_AQUI"))return;
@@ -396,7 +403,7 @@ async function loadDB(){
   const [h,...rows]=csv(await r.text()),k=h.map(x=>x.trim());
   P=rows.filter(x=>(x[k.indexOf("name")]||"").trim()).map((x,n)=>{
    const g=c=>(x[k.indexOf(c)]||"").trim(),im=g("images").split(/[\s,|]+/).filter(Boolean).map(imgUrl);
-   return {id:+g("id")||n+1,name:g("name"),club:g("club"),country:g("country"),cat:catKey(g("cat")),price:+g("price").replace(/[^\d]/g,"")||0,year:g("year"),active:g("active").toUpperCase()!="FALSE",stock:Object.fromEntries(SZ.map(z=>[z,parseInt(g(z))||0])),c1:g("c1")||"#1a1a1a",c2:g("c2")||"#00FF38",pat:g("pat")||"s",images:im.length?im:null,demora:dem(g("demora"))}
+   return {id:+g("id")||n+1,name:g("name"),club:g("club"),country:g("country"),cat:catKey(g("cat")),...sale(g),year:g("year"),active:g("active").toUpperCase()!="FALSE",stock:Object.fromEntries(SZ.map(z=>[z,parseInt(g(z))||0])),c1:g("c1")||"#1a1a1a",c2:g("c2")||"#00FF38",pat:g("pat")||"s",images:im.length?im:null,demora:dem(g("demora"))}
   }).filter(p=>p.active&&CATS[p.cat]);
   if(!P.length)status="La planilla se leyó pero no tiene productos válidos. Revisá que cat sea europeas, argentino, mundial, retro o shorts y que active sea TRUE."; else sv("js_cache",P);
  }catch(e){console.error("Sheets:",e);status="No se pudo leer la planilla ("+e.message+"). Revisá que el link CSV esté publicado y completo."}

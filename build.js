@@ -25,6 +25,10 @@ const slug = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase
 const money = n => "$" + Number(n).toLocaleString("es-AR");
 const abs = u => /^https?:\/\//i.test(u) ? u : `${SITE}/${u.replace(/^\/+/, "")}`;
 const imgUrl = u => { const m = u.match(/drive\.google\.com\/file\/d\/([\w-]+)/) || u.match(/drive\.google\.com\/open\?id=([\w-]+)/); return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w1000` : u; };
+const sale = g =>{const n=c=>+(g(c)||"").replace(/[^\d]/g,"")||0,pr=n("price"),ant=n("precio_antes"),ds=parseFloat((g("descuento")||"").replace(",","."))||0;
+ if(ant>pr&&pr>0)return{price:pr,old:ant,off:Math.round(100-pr*100/ant)};
+ if(ds>0&&ds<100&&pr>0)return{price:Math.round(pr*(100-ds)/100),old:pr,off:Math.round(ds)};
+ return{price:pr,old:0,off:0}};
 const dem = v => /^(si|sí|true|x|1)$/i.test(v) ? "7 a 10 días" : v;
 const catKey = v => { const n = v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); return CATS[n] ? n : n.includes("europe") ? "europeas" : n.includes("argent") ? "argentino" : n.includes("mundial") ? "mundial" : n.includes("retro") ? "retro" : n.includes("short") ? "shorts" : n; };
 const cut = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s;
@@ -38,8 +42,9 @@ h1,h2{font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;letter-spacing:
 main{max-width:1100px;margin:auto;padding:8px 16px 48px}
 .bc{font-size:13px;color:var(--mu);margin:8px 0 16px}.bc a{text-decoration:none}
 .pd{display:grid;grid-template-columns:1fr 1fr;gap:28px}@media(max-width:700px){.pd{grid-template-columns:1fr}}
-.ph{background:var(--s2);border-radius:12px;aspect-ratio:1/1.05;overflow:hidden;display:grid;place-items:center;color:var(--mu);text-align:center;padding:8px}.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph{position:relative;background:var(--s2);border-radius:12px;aspect-ratio:1/1.05;overflow:hidden;display:grid;place-items:center;color:var(--mu);text-align:center;padding:8px}.ph img{width:100%;height:100%;object-fit:cover;display:block}
 .ths{display:flex;gap:8px;margin-top:8px;overflow-x:auto}.ths button{border:2px solid transparent;background:var(--s2);border-radius:8px;width:64px;height:64px;padding:0;overflow:hidden;cursor:pointer;flex:none}.ths img{width:100%;height:100%;object-fit:cover}
+.off{position:absolute;right:8px;top:8px;background:#ff3b30;color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:99px}.pr .off{position:static;display:inline-block;font-size:12px;vertical-align:middle}.old{color:var(--mu);font-weight:400;font-size:.65em;margin-left:6px;text-decoration:line-through;white-space:nowrap}
 .tag{color:var(--ac);font-size:12px;font-weight:600}
 h1{font-size:clamp(34px,6vw,54px);line-height:1}
 .pr{font-weight:800;font-size:26px;margin:8px 0}
@@ -72,7 +77,7 @@ ${body}
 <footer><p><a href="/">Juego Sagrado Camisetas</a> · Córdoba, Argentina · Envíos a todo el país y retiro en Córdoba Capital</p></footer>
 </body></html>`;
 
-const card = p => `<a class="cd" href="/camisetas/${p.slug}/"><div class="ph">${p.images[0] ? `<img src="${esc(abs(p.images[0]))}" alt="${esc(p.name)}" loading="lazy" decoding="async">` : esc(p.club)}</div><div class="i"><span class="tag">${esc(CATS[p.cat].n)}</span><h2>${esc(p.name)}</h2><b>${money(p.price)}</b></div></a>`;
+const card = p => `<a class="cd" href="/camisetas/${p.slug}/"><div class="ph">${p.old ? `<span class="off">-${p.off}%</span>` : ""}${p.images[0] ? `<img src="${esc(abs(p.images[0]))}" alt="${esc(p.name)}" loading="lazy" decoding="async">` : esc(p.club)}</div><div class="i"><span class="tag">${esc(CATS[p.cat].n)}</span><h2>${esc(p.name)}</h2><b>${money(p.price)}${p.old ? ` <s class="old">${money(p.old)}</s>` : ""}</b></div></a>`;
 const write = (rel, content) => { const f = path.join(ROOT, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, content); };
 
 (async () => {
@@ -87,7 +92,7 @@ const write = (rel, content) => { const f = path.join(ROOT, rel); fs.mkdirSync(p
   const [h, ...rows] = csv(text), k = h.map(x => x.trim());
   const products = rows.filter(x => (x[k.indexOf("name")] || "").trim()).map((x, n) => {
     const g = c => (x[k.indexOf(c)] || "").trim();
-    return { id: +g("id") || n + 1, name: g("name"), club: g("club"), country: g("country"), cat: catKey(g("cat")), price: +g("price").replace(/[^\d]/g, "") || 0, year: g("year"), active: g("active").toUpperCase() !== "FALSE", stock: Object.fromEntries(SZ.map(z => [z, parseInt(g(z)) || 0])), images: g("images").split(/[\s,|]+/).filter(Boolean).map(imgUrl), demora: dem(g("demora")) };
+    return { id: +g("id") || n + 1, name: g("name"), club: g("club"), country: g("country"), cat: catKey(g("cat")), ...sale(g), year: g("year"), active: g("active").toUpperCase() !== "FALSE", stock: Object.fromEntries(SZ.map(z => [z, parseInt(g(z)) || 0])), images: g("images").split(/[\s,|]+/).filter(Boolean).map(imgUrl), demora: dem(g("demora")) };
   }).filter(p => p.active && CATS[p.cat]);
   if (!products.length) throw new Error("La planilla no tiene productos válidos. No se modificó nada.");
 
@@ -109,7 +114,7 @@ const write = (rel, content) => { const f = path.join(ROOT, rel); fs.mkdirSync(p
   for (const p of products) {
     const c = CATS[p.cat], total = SZ.reduce((a, z) => a + p.stock[z], 0), disp = SZ.filter(z => p.stock[z] > 0);
     const catUrl = `${SITE}/categoria/${c.s}/`;
-    const desc = cut(`${p.name}. ${c.n} de ${p.club}${p.year ? " (" + p.year + ")" : ""}. ${total ? "Talles disponibles: " + disp.join(", ") + "." : "Sin stock por ahora."} Envíos a todo el país y retiro en Córdoba Capital.`, 158);
+    const desc = cut(`${p.name}.${p.old ? ` Oferta -${p.off}%.` : ""} ${c.n} de ${p.club}${p.year ? " (" + p.year + ")" : ""}. ${total ? "Talles disponibles: " + disp.join(", ") + "." : "Sin stock por ahora."} Envíos a todo el país y retiro en Córdoba Capital.`, 158);
     const wa = `https://wa.me/${WA}?text=${encodeURIComponent(`Hola! Quiero consultar por: ${p.name} (${p.url})`)}`;
     const gallery = p.images.length
       ? `<div class="ph"><img id="m" src="${esc(abs(p.images[0]))}" alt="${esc(p.name)}" fetchpriority="high"></div>${p.images.length > 1 ? `<div class="ths">${p.images.map((u, i) => `<button type="button" onclick="document.getElementById('m').src=this.dataset.s" data-s="${esc(abs(u))}" aria-label="Foto ${i + 1}"><img src="${esc(abs(u))}" alt="${esc(p.name)} - foto ${i + 1}" loading="lazy"></button>`).join("")}</div>` : ""}`
@@ -117,7 +122,7 @@ const write = (rel, content) => { const f = path.join(ROOT, rel); fs.mkdirSync(p
     const body = `<main>
 <nav class="bc" aria-label="Ruta"><a href="/">Inicio</a> › <a href="/categoria/${c.s}/">${esc(c.n)}</a> › ${esc(p.name)}</nav>
 <div class="pd"><div>${gallery}</div><div>
-<span class="tag">${esc(c.n)}</span><h1>${esc(p.name)}</h1><div class="pr">${money(p.price)}</div>
+<span class="tag">${esc(c.n)}</span><h1>${esc(p.name)}</h1><div class="pr">${money(p.price)}${p.old ? ` <s class="old">${money(p.old)}</s> <span class="off">-${p.off}%</span>` : ""}</div>
 ${p.demora ? `<div class="box"><b>Demora ${esc(p.demora)} después de la compra</b><br><small>Es un producto a pedido: el plazo se cuenta desde que confirmás la compra.</small></div>` : ""}
 <b>Talles</b><ul class="sz">${SZ.map(z => `<li class="${p.stock[z] > 0 ? "" : "no"}">${z}${p.stock[z] > 0 && p.stock[z] <= 3 ? ` · quedan ${p.stock[z]}` : ""}</li>`).join("")}</ul>
 ${total ? `<a class="btn" href="/#p${p.id}">Elegir talle y comprar</a>` : `<p><b>Sin stock por el momento.</b> Escribinos y te avisamos cuando vuelva.</p>`}
